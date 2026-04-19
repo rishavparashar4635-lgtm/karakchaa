@@ -1,10 +1,39 @@
 
 
 .stickyTop {
+    position: -webkit-sticky !important;
+    position: sticky !important;
+    top: env(safe-area-inset-top, 0px) !important;
+    z-index: 1000 !important;
     background: linear-gradient(135deg, #403c7d 0%, #634699 50%, #544eaa 100%) !important;
-    border-bottom: 1px solid rgba(167, 139, 250, 0.2) !important;
+    border-bottom: none !important;
     box-shadow: 0 4px 24px rgba(109, 40, 217, 0.25) !important;
-    padding: 3px 14px !important;
+    padding: 1px 8px !important;
+    will-change: transform;
+}
+
+.stickyTopPinned {
+    position: fixed !important;
+    top: env(safe-area-inset-top, 0px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    max-width: 480px !important;
+    z-index: 999 !important;
+    will-change: transform;
+}
+
+.topBrandHeader {
+    background: linear-gradient(135deg, #403c7d 0%, #634699 50%, #544eaa 100%) !important;
+    border-bottom: none !important;
+    box-shadow: 0 4px 24px rgba(109, 40, 217, 0.25) !important;
+    padding-top: 8px !important;
+    padding-bottom: 10px !important;
+}
+
+.stickyTop .container {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
 }
 
 
@@ -15,7 +44,7 @@
     bottom: 0;
     left: 0;
     right: 0;
-    height: 2px;
+    height: 0;
     background: linear-gradient(90deg, transparent 0%, #7c3aed 30%, #a78bfa 50%, #7c3aed 70%, transparent 100%);
     background-size: 200% 100%;
     animation: shimmerLine 3s linear infinite;
@@ -58,7 +87,8 @@
     border: 1px solid rgba(167, 139, 250, 0.25) !important;
     border-radius: 14px !important;
     transition: border-color 0.2s, box-shadow 0.2s;
-    margin-bottom: 11px !important;
+    margin-top: 4px !important;
+    margin-bottom: 10px !important;
     padding: 8px 10px !important;
 }
 
@@ -105,6 +135,17 @@
 
 .tabBtnActive .tabIcon {
     color: #fff !important;
+}
+
+.stickyInner {
+    padding-top: 0 !important;
+    padding-bottom: 7px !important;
+}
+
+.tabs {
+    padding-bottom: 2px !important;
+    margin-bottom: 0 !important;
+    width: 100%;
 }
 
 

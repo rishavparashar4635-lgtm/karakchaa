@@ -5,6 +5,7 @@ import { filterByDateRange, useDataFilter } from "../../hooks/useDataFilter";
 import { useSelector, useDispatch } from "react-redux";
 import type { RootState, AppDispatch } from "../../store/Store";
 import { Sale, fetchSales } from "../../features/SalesSlice";
+import { fetchEmployeeStats } from "../../features/EmployeesSlice";
 import {
   RevenueTrendChart,
   TopProductsChart,
@@ -43,10 +44,12 @@ export default function Reports() {
 
   const { sales } = useSelector((state: RootState) => state.sales);
   const { expenses } = useSelector((state: RootState) => state.expenses);
+  const employeeStats = useSelector((state: RootState) => state.employees.stats);
 
   useEffect(() => {
     dispatch(fetchSales({ page: 1, limit: 100000 }));
     dispatch(fetchExpenses());
+    dispatch(fetchEmployeeStats());
   }, [dispatch]);
 
   /* MAP SALES → DASHBOARD FORMAT */
@@ -79,8 +82,6 @@ export default function Reports() {
     [filteredExpenses]
   );
 
-  const netProfit = salesSummary.totalRevenue - totalExpenses;
-
   /* CATEGORY BREAKDOWN */
   const categoryTotals = useMemo(() => {
     const map: Record<string, number> = {};
@@ -101,6 +102,12 @@ export default function Reports() {
 
     return map as Record<string, number>;
   }, [filteredExpenses]);
+
+  const salaryFromEmployees = Number(employeeStats?.totalSalary ?? 0);
+  const salaryFromExpenses = Number(categoryTotals["salary"] ?? 0);
+  const combinedSalary = salaryFromEmployees + salaryFromExpenses;
+  const totalExpensesWithSalary = totalExpenses + salaryFromEmployees;
+  const netProfit = salesSummary.totalRevenue - totalExpensesWithSalary;
 
   const revenueTrendData = useMemo(
     () => buildRevenueTrendSmart(filteredData, category),
@@ -162,7 +169,7 @@ export default function Reports() {
 
         <SummaryCard
           title="Total Expenses"
-          value={`₹${totalExpenses.toLocaleString()}`}
+          value={`₹${totalExpensesWithSalary.toLocaleString()}`}
           accentColor="#FF9100"
           softColor="#FFF3E0"
           icon={<TrendingDown size={22} strokeWidth={2.2} /> as any}
@@ -222,7 +229,7 @@ export default function Reports() {
 
         <SummaryCard
           title="Salary"
-          value={`₹${(categoryTotals["salary"] ?? 0).toLocaleString()}`}
+          value={`₹${combinedSalary.toLocaleString()}`}
           accentColor="#ECEFF1"
           softColor="#F5F5F5"
           icon={<BriefcaseBusiness size={22} strokeWidth={2.2} color="#5E35B1" /> as any}

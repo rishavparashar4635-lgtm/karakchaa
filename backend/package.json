@@ -4,6 +4,7 @@
   "description": "",
   "main": "server.js",
   "scripts": {
+    "start": "npm --prefix ../my-app run start",
     "dev": "nodemon server.js"
   },
   "keywords": [],

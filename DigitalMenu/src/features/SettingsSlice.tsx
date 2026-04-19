@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
+import { API_SETTINGS } from "../config/Api";
 
 export interface SettingsState {
   storeName: string;
@@ -19,7 +20,7 @@ const initialState: SettingsState = {
   error: null,
 };
 
-const BASE_URL = "http://localhost:5000/api/settings";
+const BASE_URL = API_SETTINGS;
 
 export const fetchSettings = createAsyncThunk<SettingsState, void, { rejectValue: string }>(
   "settings/fetch",

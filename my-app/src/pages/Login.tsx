@@ -443,7 +443,7 @@ const Login = () => {
                 </div>
 
                 {/* Forgot Password */}
-                <Flex justify="end" style={{ animation: 'fadeInUp 0.6s ease-out 0.6s both' }}>
+                {/* <Flex justify="end" style={{ animation: 'fadeInUp 0.6s ease-out 0.6s both' }}>
                   <Text
                     size="2"
                     style={{
@@ -460,9 +460,9 @@ const Login = () => {
                       e.currentTarget.style.color = 'rgba(139, 92, 246, 0.8)';
                     }}
                   >
-                    Forgot password?
+                   Forgot password?
                   </Text>
-                </Flex>
+                </Flex> */}
 
                 {/* Login Button */}
                 <div style={{ position: 'relative', animation: 'fadeInUp 0.6s ease-out 0.6s both' }}>

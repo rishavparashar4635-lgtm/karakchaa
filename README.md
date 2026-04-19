@@ -1,2 +1,0 @@
-# Karakchaa
-Client Project 

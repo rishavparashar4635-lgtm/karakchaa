@@ -1,6 +1,7 @@
 import type { MenuItem } from "../types/menu";
 import { useCart } from "../context/CartContext";
 import { Minus, Plus } from "lucide-react";
+import { getCategoryIcon } from "../utils/categoryIcons";
 
 type Props = {
   item: MenuItem;
@@ -50,8 +51,9 @@ export default function MenuCard({ item }: Props) {
 
         </div>
 
-        <div className="menuCardCategory">
-          {item.category}
+        <div className="menuCardCategory" title={item.category}>
+          <span className="menuCardCategoryIcon">{getCategoryIcon(item.category, 14)}</span>
+          <span className="menuCardCategoryText">{item.category}</span>
         </div>
 
 

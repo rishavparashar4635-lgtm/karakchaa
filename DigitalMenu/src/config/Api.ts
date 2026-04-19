@@ -1,13 +1,11 @@
 /// <reference types="vite/client" />
 
-/**
- * Api.ts — Central API endpoint configuration for DigitalMenu
- *
- * The backend base URL is read from VITE_API_DIGITAL_MENU in the .env file.
- * Import the relevant constant(s) in slices instead of hardcoding any URL.
- *
- * Example:
- *   import { API_DIGITAL_MENU } from "../config/Api";
- */
+const browserHost =
+  typeof window !== "undefined" ? window.location.hostname : "localhost";
 
-export const API_DIGITAL_MENU = import.meta.env.VITE_API_DIGITAL_MENU as string;
+const BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  `http://${browserHost}:5000`;
+
+export const API_DIGITAL_MENU = `${BASE}/api/digital-menu`;
+export const API_SETTINGS = `${BASE}/api/settings`;

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, JSX } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchDigitalMenuProducts } from "../features/DigitalMenuSlice";
 
@@ -9,35 +9,8 @@ import { useCart } from "../context/CartContext";
 
 import { Search, ShoppingBag, ChevronRight } from "lucide-react";
 
-import {
-  Sparkles,
-   UtensilsCrossed,
-  Coffee,
-  Cookie,
-  ChefHat,
-  Cake,
-  Soup,
-  CakeSlice,
-  Croissant,
-  Wine,
-  Pizza,
-  Sandwich,
-  Wheat,
-} from "lucide-react";
-
-
-
-const categoryIcons: Record<string, JSX.Element> = {
-  Drinks: <Wine size={20} />,
-  Beverages: <Wine size={20} />,
-  Snacks: <Cookie size={20} />,
-  Meals: <ChefHat size={20} />,
-  Desserts: <CakeSlice size={20} />,
-  Starters: <UtensilsCrossed size={20} />,
-  Breads: <Sandwich size={20} />,
-  Pizza: <Pizza size={20} />,
-  Sandwich: <Sandwich size={20} />,
-};
+import { Sparkles } from "lucide-react";
+import { getCategoryIcon } from "../utils/categoryIcons";
 
 
 export default function PublicMenu() {
@@ -70,9 +43,15 @@ const normalizeCategory = (category?: string) => {
   if (!category) return "Other";
   return category.charAt(0).toUpperCase() + category.slice(1).toLowerCase();
 };
+const isPackagingCategory = (category?: string) => {
+  if (!category) return false;
+  return category.trim().toLowerCase() === "packaging";
+};
 const MENU: MenuItemType[] = useMemo(() => {
 
-  return backendProducts.map((product): MenuItemType => ({
+  return backendProducts
+    .filter((product) => !isPackagingCategory(product.category))
+    .map((product): MenuItemType => ({
 
     id: product._id ?? "",
 
@@ -90,7 +69,7 @@ const MENU: MenuItemType[] = useMemo(() => {
 
     available: product.isAvailable ?? true,
 
-  }));
+    }));
 
 }, [backendProducts]);
 
@@ -104,6 +83,10 @@ const searchItems = useMemo(() => {
   const [vegOnly, setVegOnly] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
 const [placeholderIndex, setPlaceholderIndex] = useState(0);
+const [pinSearchBar, setPinSearchBar] = useState(false);
+const [stickySpacerHeight, setStickySpacerHeight] = useState(0);
+const brandHeaderRef = useRef<HTMLDivElement | null>(null);
+const stickyTopRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (cartOpen)
@@ -129,6 +112,28 @@ useEffect(() => {
   return () => clearInterval(interval);
 
 }, [searchItems]);
+
+useEffect(() => {
+  const updatePinnedState = () => {
+    const brandEl = brandHeaderRef.current;
+    const stickyEl = stickyTopRef.current;
+    if (!brandEl || !stickyEl) return;
+
+    const shouldPin = brandEl.getBoundingClientRect().bottom <= 0;
+    setPinSearchBar(shouldPin);
+    setStickySpacerHeight(shouldPin ? stickyEl.offsetHeight : 0);
+  };
+
+  updatePinnedState();
+  window.addEventListener("scroll", updatePinnedState, { passive: true });
+  window.addEventListener("resize", updatePinnedState);
+  return () => {
+    window.removeEventListener("scroll", updatePinnedState);
+    window.removeEventListener("resize", updatePinnedState);
+  };
+}, []);
+
+
 
   const { totalQty, subtotal } = useCart();
 
@@ -194,62 +199,63 @@ useEffect(() => {
 
 
 
-    <div className="stickyTop">
+    <div ref={brandHeaderRef} className="container topBrandHeader">
+      <header className="topHeader">
 
+        <div className="brandBlock">
+          <div className="brandName">
+            Karakchaa
+          </div>
+          <div className="brandSub">
+            Digital Menu
+          </div>
+        </div>
+
+
+        <div className="headerRight">
+
+          <label className="vegToggle">
+
+            <input
+              type="checkbox"
+              checked={vegOnly}
+              onChange={(e) =>
+                setVegOnly(e.target.checked)
+              }
+            />
+
+            <span className="vegSlider"></span>
+
+            <span className="vegLabel">
+              Veg
+            </span>
+
+          </label>
+
+
+          <button
+            className="cartIconBtn"
+            onClick={() => setCartOpen(true)}
+          >
+
+            <ShoppingBag size={20} />
+
+            <span className="cartIconBadge">
+              {totalQty}
+            </span>
+
+          </button>
+
+        </div>
+
+      </header>
+    </div>
+
+    <div
+      ref={stickyTopRef}
+      className={`stickyTop ${pinSearchBar ? "stickyTopPinned" : ""}`}
+    >
       <div className="container stickyInner">
-
-        <header className="topHeader">
-
-          <div className="brandBlock">
-            <div className="brandName">
-              Karakchaa
-            </div>
-            <div className="brandSub">
-              Digital Menu
-            </div>
-          </div>
-
-
-          <div className="headerRight">
-
-            <label className="vegToggle">
-
-              <input
-                type="checkbox"
-                checked={vegOnly}
-                onChange={(e) =>
-                  setVegOnly(e.target.checked)
-                }
-              />
-
-              <span className="vegSlider"></span>
-
-              <span className="vegLabel">
-                Veg
-              </span>
-
-            </label>
-
-
-            <button
-              className="cartIconBtn"
-              onClick={() => setCartOpen(true)}
-            >
-
-              <ShoppingBag size={20} />
-
-              <span className="cartIconBadge">
-                {totalQty}
-              </span>
-
-            </button>
-
-          </div>
-
-        </header>
-
-
-
         <div className="searchWrap">
 
           <Search size={18} />
@@ -276,10 +282,9 @@ useEffect(() => {
           active={activeCat}
           onChange={setActiveCat}
         />
-
       </div>
-
     </div>
+    {pinSearchBar && <div style={{ height: stickySpacerHeight }} />}
 
 
 
@@ -314,7 +319,7 @@ useEffect(() => {
                   <div className="sectionTitleWithIcon">
 
                     <span className="catIcon">
-                      {categoryIcons[category]}
+                      {getCategoryIcon(category, 20)}
                     </span>
 
                     <span>{category}</span>
@@ -348,7 +353,7 @@ useEffect(() => {
             <div className="sectionTitle">
 
               <span className="sectionTitleIcon">
-                {categoryIcons[activeCat]}
+                {activeCat === "All" ? <Sparkles size={20} /> : getCategoryIcon(activeCat, 20)}
               </span>
 
               <span>

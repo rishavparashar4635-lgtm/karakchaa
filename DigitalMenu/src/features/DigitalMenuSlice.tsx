@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
 import axios from "axios";
+import { API_DIGITAL_MENU } from "../config/Api";
 
 
 export interface MenuProduct {
@@ -27,7 +28,7 @@ const initialState: DigitalMenuState = {
 };
 
 
-const BASE_URL = "http://localhost:5000/api/digital-menu";
+const BASE_URL = API_DIGITAL_MENU;
 
 
 export const fetchDigitalMenuProducts = createAsyncThunk<

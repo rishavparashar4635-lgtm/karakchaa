@@ -4,7 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "start": "node ./scripts/start-all.cjs",
+    "dev": "npm run dev:app",
+    "dev:app": "vite --host --port 5173",
+    "dev:digitalmenu": "npm --prefix ../DigitalMenu run dev -- --host --port 5174",
+    "dev:backend": "npm --prefix ../backend run dev",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"
@@ -32,6 +36,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
     "babel-plugin-react-compiler": "^1.0.0",
+    "concurrently": "^9.2.1",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",

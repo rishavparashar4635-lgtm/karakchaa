@@ -11,7 +11,11 @@
  *   import { API_AUTH } from "../config/Api";
  */
 
-const BASE = import.meta.env.VITE_API_BASE_URL;
+const browserHost =
+  typeof window !== "undefined" ? window.location.hostname : "localhost";
+const BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  `http://${browserHost}:5000`;
 
 // Auth routes  (login, register, verify-token, refresh-token, change-password)
 export const API_AUTH = `${BASE}/api/auth`;
