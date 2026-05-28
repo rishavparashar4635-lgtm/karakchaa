@@ -1,7 +1,15 @@
-import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import axios from "axios";
+import { Badge, Button, Flex, Text } from "@radix-ui/themes";
 import { RootState, AppDispatch } from "../../store/Store";
-import { fetchOrders, loadMoreOrders, updateOrderStatus, resetOrders } from "../../features/OrdersSlice";
+import {
+  fetchOrders,
+  loadMoreOrders,
+  updateOrderStatus,
+  resetOrders,
+} from "../../features/OrdersSlice";
+import { API_PAYMENT } from "../../config/Api";
 import { fetchSales } from "../../features/SalesSlice";
 import { fetchCustomers } from "../../features/CustomersSlice";
 import { fetchStockItems } from "../../features/StockmanagementSlice";
@@ -14,6 +22,67 @@ type PaymentMethod = "Cash" | "UPI" | "PhonePe" | "GPay" | "Paytm" | "Card" | "O
 
 type FilterMode = "active" | "completed" | "cancelled" | "all";
 
+type PaymentSubFilter = "all" | "cash_pending" | "online_pending" | "paid";
+
+function paymentStatusBadgeColor(
+  status?: string
+): "amber" | "blue" | "green" | "red" | "gray" {
+  const s = (status || "").toLowerCase();
+  if (s === "pending") return "amber";
+  if (s === "pending_verification") return "blue";
+  if (s === "paid") return "green";
+  if (s === "failed") return "red";
+  return "gray";
+}
+
+function formatPaymentMethod(pm?: string) {
+  if (!pm) return "—";
+  const m = pm.toLowerCase();
+  if (m === "cash") return "Cash";
+  if (m === "upi") return "UPI";
+  if (m === "razorpay") return "Razorpay";
+  return pm;
+}
+
+/** When payment is still pending, show one "Payment pending" badge — not "Cash" + "pending". */
+function StaffPaymentBadges({
+  paymentMethod,
+  paymentStatus,
+  size = "1" as const,
+}: {
+  paymentMethod?: string;
+  paymentStatus?: string;
+  size?: "1" | "2";
+}) {
+  const ps = (paymentStatus || "pending").toLowerCase();
+  const method = (paymentMethod || "").toLowerCase();
+  if (ps === "pending") {
+    return (
+      <Badge variant="soft" color="amber" size={size}>
+        {method === "razorpay" ? "Razorpay payment pending" : "Payment pending"}
+      </Badge>
+    );
+  }
+  const statusLabel = ps === "pending_verification"
+    ? method === "razorpay"
+      ? "Razorpay verifying"
+      : "Verifying"
+    : ps === "paid"
+      ? method === "razorpay"
+        ? "Razorpay completed"
+        : "Paid"
+      : paymentStatus || "—";
+  return (
+    <>
+      <Badge variant="soft" color="gray" size={size}>
+        {formatPaymentMethod(paymentMethod)}
+      </Badge>
+      <Badge variant="soft" color={paymentStatusBadgeColor(paymentStatus)} size={size}>
+        {statusLabel}
+      </Badge>
+    </>
+  );
+}
 
 export default function DigitalOrdersBoard() {
   const dispatch = useDispatch<AppDispatch>();
@@ -23,6 +92,7 @@ export default function DigitalOrdersBoard() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<"list" | "detail">("list");
   const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [paymentTargetOrderId, setPaymentTargetOrderId] = useState<string | null>(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
   
   // Toast state
@@ -32,7 +102,7 @@ export default function DigitalOrdersBoard() {
   
   // Filter state
   const [filterMode, setFilterMode] = useState<FilterMode>("active");
-
+  const [paymentSubFilter, setPaymentSubFilter] = useState<PaymentSubFilter>("all");
   //STAFF-LEVEL: Lazy loading with intersection observer
   const observerTarget = useRef<HTMLDivElement>(null);
 
@@ -41,32 +111,49 @@ export default function DigitalOrdersBoard() {
     (window as any).digitalFilterMode = filterMode;
   }, [filterMode]);
 
-  // Fetch fresh data whenever filter mode changes
+  // Fetch fresh data whenever filter mode / payment sub-filter changes
   useEffect(() => {
     dispatch(resetOrders()); // Clear old data before fetching new batch!
-    
+
+    if (paymentSubFilter !== "all") {
+      dispatch(
+        fetchOrders({
+          orderSource: "DIGITAL",
+          paymentBucket: paymentSubFilter,
+          limit: 1000,
+        })
+      );
+      return;
+    }
+
     let statusParams: string | undefined;
 
     if (filterMode === "active") {
-      statusParams = "Pending,Accepted,Preparing,Ready"; 
+      statusParams = "Pending,Accepted,Preparing,Ready";
     } else if (filterMode === "completed") {
       statusParams = "Completed";
     } else if (filterMode === "cancelled") {
       statusParams = "Cancelled";
     }
 
-    dispatch(fetchOrders({ 
+    dispatch(fetchOrders({
       orderSource: "DIGITAL",
       ...(statusParams && { status: statusParams }),
-      limit: filterMode === "active" ? 1000 : 15 // Active fetches all, others fetch 15
+      limit: filterMode === "active" ? 1000 : 15, // Active fetches all, others fetch 15
     }));
-  }, [dispatch, filterMode]);
+  }, [dispatch, filterMode, paymentSubFilter]);
 
   //STAFF-LEVEL: Intersection Observer for lazy loading
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && pagination?.hasMore && !loadingMore && filterMode !== "active") {
+        if (
+          entries[0].isIntersecting &&
+          pagination?.hasMore &&
+          !loadingMore &&
+          filterMode !== "active" &&
+          paymentSubFilter === "all"
+        ) {
           let statusParams: string | undefined;
           if (filterMode === "completed") statusParams = "Completed";
           else if (filterMode === "cancelled") statusParams = "Cancelled";
@@ -93,13 +180,17 @@ export default function DigitalOrdersBoard() {
         observer.unobserve(currentTarget);
       }
     };
-  }, [dispatch, pagination, loadingMore]);
+  }, [dispatch, pagination, loadingMore, paymentSubFilter, filterMode]);
 
   const orders = useMemo(() => {
     const onlineOrders = allOrders.filter((order) => 
       order.orderType === "online" || order.orderSource === "DIGITAL"
     );
-    
+
+    if (paymentSubFilter !== "all") {
+      return onlineOrders;
+    }
+
     if (filterMode === "active") {
       return onlineOrders.filter((order) => 
         ["Pending", "Accepted", "Preparing", "Ready"].includes(order.status)
@@ -116,7 +207,7 @@ export default function DigitalOrdersBoard() {
     }
     
     return onlineOrders;
-  }, [allOrders, filterMode]);
+  }, [allOrders, filterMode, paymentSubFilter]);
 
   useEffect(() => {
     if (!orders.length) {
@@ -149,14 +240,16 @@ export default function DigitalOrdersBoard() {
 
   const changeStatus = async (
     status: "Accepted" | "Preparing" | "Ready" | "Cancelled" | "Completed",
-    paymentMethod?: PaymentMethod
+    paymentMethod?: PaymentMethod,
+    orderIdOverride?: string
   ) => {
-    if (!selectedOrderId) return;
+    const orderId = orderIdOverride || selectedOrderId;
+    if (!orderId) return;
 
     try {
       await dispatch(
         updateOrderStatus({ 
-          id: selectedOrderId, 
+          id: orderId, 
           status,
           ...(paymentMethod && { paymentMethod })
         })
@@ -168,26 +261,44 @@ export default function DigitalOrdersBoard() {
     }
   };
 
-  const handleCompleteWithPayment = async (paymentMethod: PaymentMethod) => {
+  const handleConfirmPayment = async (paymentMethod: PaymentMethod) => {
+    const targetOrderId = paymentTargetOrderId || selectedOrderId;
+    if (!targetOrderId) return;
+
     setPaymentLoading(true);
     try {
-      const orderNumber = orders.find(o => o._id === selectedOrderId)?.orderNumber;
-      
-      await changeStatus("Completed", paymentMethod);
+      await axios.patch(`${API_PAYMENT}/cash-confirm/${targetOrderId}`, {
+        paymentMethod,
+      });
       setShowPaymentModal(false);
-      
+      setPaymentTargetOrderId(null);
+
       setToastMessage({
-        title: "Order Completed!",
-        description: `${orderNumber} Invoice generated successfully`,
+        title: "Payment updated",
+        description: "Payment marked as paid.",
       });
       setToastVariant("success");
       setToastOpen(true);
+      dispatch(
+        fetchOrders({
+          orderSource: "DIGITAL",
+          limit: filterMode === "active" ? 1000 : 15,
+          ...(paymentSubFilter !== "all"
+            ? { paymentBucket: paymentSubFilter }
+            : filterMode === "active"
+              ? { status: "Pending,Accepted,Preparing,Ready" }
+              : filterMode === "completed"
+                ? { status: "Completed" }
+                : filterMode === "cancelled"
+                  ? { status: "Cancelled" }
+                  : {}),
+        })
+      );
     } catch (err) {
-      console.error("Failed to complete order:", err);
-      
+      console.error("Failed to update payment:", err);
       setToastMessage({
         title: "Error",
-        description: "Failed to complete order. Please try again.",
+        description: "Could not update payment.",
       });
       setToastVariant("error");
       setToastOpen(true);
@@ -197,6 +308,11 @@ export default function DigitalOrdersBoard() {
   };
 
   const handleMarkAsCompleted = () => {
+    changeStatus("Completed");
+  };
+
+  const handleMarkCashPaid = async (orderId: string) => {
+    setPaymentTargetOrderId(orderId);
     setShowPaymentModal(true);
   };
 
@@ -362,7 +478,10 @@ export default function DigitalOrdersBoard() {
             ].map((filter) => (
               <button
                 key={filter.value}
-                onClick={() => setFilterMode(filter.value)}
+                onClick={() => {
+                  setFilterMode(filter.value);
+                  setPaymentSubFilter("all");
+                }}
                 style={{
                   flex: 1,
                   padding: "6px 12px",
@@ -377,6 +496,60 @@ export default function DigitalOrdersBoard() {
                 }}
               >
                 {filter.label}
+              </button>
+            ))}
+          </div>
+
+          <p
+            style={{
+              margin: "0 0 8px 2px",
+              color: "var(--gray-11)",
+              fontSize: 13,
+              fontWeight: 600,
+            }}
+          >
+            Payments
+          </p>
+
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: 6,
+              marginBottom: 12,
+              padding: 4,
+              background: "var(--gray-3)",
+              borderRadius: 8,
+            }}
+          >
+            {(
+              [
+                { value: "all" as PaymentSubFilter, label: "All" },
+                { value: "cash_pending" as PaymentSubFilter, label: "Cash Pending" },
+                { value: "online_pending" as PaymentSubFilter, label: "Online pending" },
+                { value: "paid" as PaymentSubFilter, label: "Paid" },
+              ] as const
+            ).map((pf) => (
+              <button
+                key={pf.value}
+                type="button"
+                onClick={() => setPaymentSubFilter(pf.value)}
+                style={{
+                  flex: "1 1 auto",
+                  minWidth: "72px",
+                  padding: "6px 10px",
+                  border: "none",
+                  borderRadius: 6,
+                  background:
+                    paymentSubFilter === pf.value ? "var(--blue-9)" : "transparent",
+                  color: paymentSubFilter === pf.value ? "white" : "var(--gray-11)",
+                  fontSize: 12,
+                  fontWeight: 500,
+                  cursor: "pointer",
+                  transition: "all 0.2s",
+                }}
+              >
+                {pf.label}
               </button>
             ))}
           </div>
@@ -454,6 +627,9 @@ export default function DigitalOrdersBoard() {
                   }}
                 >
                   {order.customerName || "Walk-in"} · {order.items.length} item(s)
+                  {order.tableNumber?.trim()
+                    ? ` · Table ${order.tableNumber.trim()}`
+                    : ""}
                 </p>
                 <div
                   style={{
@@ -475,11 +651,20 @@ export default function DigitalOrdersBoard() {
                     {new Date(order.createdAt).toLocaleTimeString()}
                   </span>
                 </div>
+                <Flex gap="1" wrap="wrap" align="center" mt="2">
+                  <StaffPaymentBadges
+                    paymentMethod={order.paymentMethod}
+                    paymentStatus={order.paymentStatus}
+                    size="1"
+                  />
+                </Flex>
               </div>
             ))}
 
             {/*STAFF-LEVEL: Lazy loading indicator */}
-            {filterMode !== "active" && pagination?.hasMore && (
+            {filterMode !== "active" &&
+              paymentSubFilter === "all" &&
+              pagination?.hasMore && (
               <div
                 ref={observerTarget}
                 style={{
@@ -627,6 +812,17 @@ export default function DigitalOrdersBoard() {
                 <p style={{ margin: 0, color: "var(--gray-10)", fontSize: 14 }}>
                   Order Type: {selectedOrder.orderType}
                 </p>
+                {selectedOrder.tableNumber?.trim() ? (
+                  <p
+                    style={{
+                      margin: "4px 0 0 0",
+                      color: "var(--gray-10)",
+                      fontSize: 14,
+                    }}
+                  >
+                    Table: {selectedOrder.tableNumber.trim()}
+                  </p>
+                ) : null}
               </div>
 
               {/* Order items */}
@@ -699,6 +895,38 @@ export default function DigitalOrdersBoard() {
               >
                 <span>Total</span>
                 <span>₹{selectedOrder.totalAmount}</span>
+              </div>
+
+              <div
+                style={{
+                  background: "var(--gray-2)",
+                  borderRadius: 10,
+                  padding: 12,
+                  border: "1px solid var(--gray-6)",
+                }}
+              >
+                <Text weight="bold" size="2" mb="2" as="div">
+                  Payment
+                </Text>
+                <Flex gap="2" wrap="wrap" align="center" mb="2">
+                  <StaffPaymentBadges
+                    paymentMethod={selectedOrder.paymentMethod}
+                    paymentStatus={selectedOrder.paymentStatus}
+                    size="2"
+                  />
+                </Flex>
+                <Flex gap="2" wrap="wrap">
+                  {String(selectedOrder.paymentMethod).toLowerCase() === "cash" &&
+                    selectedOrder.paymentStatus === "pending" && (
+                      <Button
+                        size="2"
+                        variant="soft"
+                        onClick={() => handleMarkCashPaid(selectedOrder._id)}
+                      >
+                        Mark as Paid
+                      </Button>
+                    )}
+                </Flex>
               </div>
 
               {/* Action buttons */}
@@ -824,9 +1052,13 @@ export default function DigitalOrdersBoard() {
       {/* PAYMENT METHOD MODAL */}
       <PaymentMethodModal
         open={showPaymentModal}
-        onClose={() => setShowPaymentModal(false)}
-        onConfirm={handleCompleteWithPayment}
+        onClose={() => {
+          setShowPaymentModal(false);
+          setPaymentTargetOrderId(null);
+        }}
+        onConfirm={handleConfirmPayment}
         loading={paymentLoading}
+        confirmText="Confirm Payment"
       />
 
       {/* TOAST NOTIFICATIONS */}

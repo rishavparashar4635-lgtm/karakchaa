@@ -3,6 +3,7 @@ import PublicMenu from "./pages/PublicMenu";
 import OrderStatusPage from "./pages/OrderStatus";
 import OrderCompletedPage from "./pages/OrderCompleted"; 
 import OrderCancelledPage from "./pages/OrderCancelled";
+import PaymentPage from "./pages/PaymentPage";
 
 
 import { CartProvider } from "./context/CartContext";
@@ -16,7 +17,9 @@ export default function App() {
         <div className="appViewport">
           <Routes>
             <Route path="/" element={<PublicMenu />} />
+            <Route path="/payment" element={<PaymentPage />} />
             <Route path="/order-status" element={<OrderStatusPage />} />
+            <Route path="/order-status/:orderId" element={<OrderStatusPage />} />
             <Route path="/order-completed" element={<OrderCompletedPage />} />
             <Route path="/order-cancelled" element={<OrderCancelledPage />} />
           </Routes>

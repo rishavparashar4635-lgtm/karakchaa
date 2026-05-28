@@ -46,8 +46,44 @@ const orderSchema = new mongoose.Schema(
 
     paymentMethod: {
       type: String,
-      enum: ["Cash", "Card", "UPI", "PhonePe", "GPay", "Paytm", "Other"],
+      enum: [
+        "Cash",
+        "Card",
+        "UPI",
+        "PhonePe",
+        "GPay",
+        "Paytm",
+        "Other",
+        "cash",
+        "upi",
+        "razorpay",
+      ],
       default: "Cash",
+    },
+
+    paymentStatus: {
+      type: String,
+      enum: ["pending", "pending_verification", "paid", "failed"],
+      default: "pending",
+    },
+
+    paymentDetails: {
+      type: Object,
+      default: {},
+    },
+
+    razorpayOrderId: {
+      type: String,
+      default: "",
+    },
+
+    razorpayPaymentId: {
+      type: String,
+      default: "",
+    },
+
+    paidAt: {
+      type: Date,
     },
 
     discount: {

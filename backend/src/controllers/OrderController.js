@@ -23,6 +23,7 @@ class OrderController {
                 orderType,
                 sortBy,
                 sortOrder,
+                paymentBucket,
             } = req.query;
 
             const result = await orderService.getOrders({
@@ -33,6 +34,7 @@ class OrderController {
                 orderType,
                 sortBy,
                 sortOrder,
+                paymentBucket,
             });
 
             res.json({
@@ -58,6 +60,19 @@ class OrderController {
             });
         } catch (err) {
             next(err);
+        }
+    }
+
+    async deletePendingOrder(req, res) {
+        try {
+            const result = await orderService.deletePendingOrder(req.params.id);
+            res.json(result);
+        } catch (err) {
+            const code = err.statusCode || 500;
+            res.status(code).json({
+                success: false,
+                message: err.message || "Failed to delete order",
+            });
         }
     }
 }

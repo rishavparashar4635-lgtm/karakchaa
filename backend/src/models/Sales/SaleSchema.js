@@ -73,6 +73,11 @@ const saleSchema = new mongoose.Schema({
         ref: "Customer",
     },
 
+    customerName: {
+        type: String,
+        default: "Walk-in",
+    },
+
     paymentMethod: {
         type: String,
         enum: ["Cash", "Card", "UPI", "PhonePe", "GPay", "Paytm", "Other"],

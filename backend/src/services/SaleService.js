@@ -77,6 +77,14 @@ async function findOrCreateCustomer(fullName, phoneNumber) {
       fullName: fullName || "Walk-in",
       phoneNumber,
     });
+  } else if (
+    fullName &&
+    String(fullName).trim() &&
+    String(fullName).trim().toLowerCase() !== "walk-in" &&
+    String(customer.fullName || "").trim().toLowerCase() !== String(fullName).trim().toLowerCase()
+  ) {
+    customer.fullName = String(fullName).trim();
+    await customer.save();
   }
 
   return customer._id;
@@ -216,7 +224,12 @@ async function createSale(data) {
       sellingPrice: discountedTotal,
       totalAmount: discountedTotal,
       discount,
+      subtotal: totalAmount,
+      gstRate: 0,
+      gstAmount: 0,
+      taxableAmount: totalAmount,
       customer: customerId,
+      customerName: customerName || "Walk-in",
       paymentMethod,
       paymentStatus,
       soldBy,
@@ -304,13 +317,22 @@ async function createSaleFromOrder(order, paymentMethod = "Cash") {
     }
 
     const normalizePayment = (method) => {
+      const m = (method || "Cash").toLowerCase();
+      if (m === "razorpay" || m === "upi") return "UPI";
       const valid = ["Cash", "Card", "UPI", "PhonePe", "GPay", "Paytm", "Other"];
-      const match = valid.find(v => v.toLowerCase() === (method || "Cash").toLowerCase());
+      const match = valid.find((v) => v.toLowerCase() === m);
+      if (m === "cash") return "Cash";
       return match || "Cash";
     };
 
-    const discount = order.discount || 0;
-    const discountedTotal = Math.max(totalAmount - discount, 0);
+    const subtotal = Number(lockedOrder.subtotal ?? totalAmount);
+    const discount = Number(lockedOrder.discount ?? 0);
+    const gstRate = Number(lockedOrder.gstRate ?? 0);
+    const gstAmount = Number(lockedOrder.gstAmount ?? 0);
+    const taxableAmount = Number(
+      lockedOrder.taxableAmount ?? Math.max(subtotal - discount, 0)
+    );
+    const discountedTotal = Number(lockedOrder.totalAmount ?? Math.max(totalAmount - discount, 0));
 
     const sale = await Sale.create([{
       invoiceNumber,
@@ -320,7 +342,12 @@ async function createSaleFromOrder(order, paymentMethod = "Cash") {
       sellingPrice: discountedTotal,
       totalAmount: discountedTotal,
       discount,
+      subtotal,
+      gstRate,
+      gstAmount,
+      taxableAmount,
       customer: customerId,
+      customerName: lockedOrder.customerName || "Walk-in",
       paymentMethod: normalizePayment(paymentMethod || lockedOrder.paymentMethod),
       paymentStatus: "Completed",
       orderSource: lockedOrder.orderSource || "POS",

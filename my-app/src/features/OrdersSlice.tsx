@@ -15,6 +15,7 @@ export interface Order {
   items: OrderItem[];
   customerName?: string;
   phone?: string;
+  tableNumber?: string;
   orderType: "dine-in" | "takeaway" | "delivery" | "online";
   orderSource?: "POS" | "DIGITAL"; 
   paymentMethod?: string;
@@ -34,6 +35,10 @@ export interface Order {
   createdAt: string;
   notes?: string;
   saleCreated?: boolean;
+  paymentStatus?: string;
+  paymentDetails?: Record<string, unknown>;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
 }
 
 interface CreateOrderPayload {
@@ -84,6 +89,7 @@ export const fetchOrders = createAsyncThunk<
     status?: string;
     orderSource?: string;
     orderType?: string;
+    paymentBucket?: string;
   } | void,
   { rejectValue: string }
 >("orders/fetch", async (params, thunkAPI) => {
@@ -96,6 +102,7 @@ export const fetchOrders = createAsyncThunk<
     if (p.status) queryParams.append("status", p.status);
     if (p.orderSource) queryParams.append("orderSource", p.orderSource);
     if (p.orderType) queryParams.append("orderType", p.orderType);
+    if (p.paymentBucket) queryParams.append("paymentBucket", p.paymentBucket);
 
     const url = `${BASE_URL}${queryParams.toString() ? `?${queryParams.toString()}` : ""}`;
     const res = await axios.get(url);
@@ -120,6 +127,7 @@ export const loadMoreOrders = createAsyncThunk<
     status?: string;
     orderSource?: string;
     orderType?: string;
+    paymentBucket?: string;
   },
   { rejectValue: string }
 >("orders/loadMore", async (params, thunkAPI) => {
@@ -131,6 +139,7 @@ export const loadMoreOrders = createAsyncThunk<
     if (params.status) queryParams.append("status", params.status);
     if (params.orderSource) queryParams.append("orderSource", params.orderSource);
     if (params.orderType) queryParams.append("orderType", params.orderType);
+    if (params.paymentBucket) queryParams.append("paymentBucket", params.paymentBucket);
 
     const url = `${BASE_URL}?${queryParams.toString()}`;
     const res = await axios.get(url);

@@ -19,6 +19,14 @@ const SettingsSchema = new mongoose.Schema(
       type: Number,
       default: 10,
     },
+    upiId: {
+      type: String,
+      default: "",
+    },
+    upiQrImageUrl: {
+      type: String,
+      default: "",
+    },
   },
   { timestamps: true }
 );

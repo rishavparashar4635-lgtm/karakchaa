@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAppDispatch } from "../store/hooks";
-import { createDigitalOrder } from "../features/DigitalOrderSlice"; 
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { createDigitalOrder } from "../features/DigitalOrderSlice";
+import { hydrateCart, type CartItem as ReduxCartLine } from "../features/CartSlice";
 import { useCart } from "../context/CartContext";
+import type { RestoreCartFormState, RestoreCartLineState } from "../types/cartRestore";
 import {
   X,
   ShoppingBag,
@@ -14,19 +16,34 @@ import {
   Trash2,
   Minus,
   Plus,
+  Loader2,
 } from "lucide-react";
 
 type Props = {
   open: boolean;
   onClose: () => void;
+  /** Prefill form + cart when user returns from the payment page */
+  restore?: {
+    form: RestoreCartFormState;
+    lines: RestoreCartLineState[];
+  } | null;
+  onRestoreConsumed?: () => void;
 };
 
 type OrderType = "dinein" | "takeaway";
 
-export default function CartDrawer({ open, onClose }: Props) {
+const round2 = (value: number) => Math.round((Number(value) || 0) * 100) / 100;
+
+export default function CartDrawer({
+  open,
+  onClose,
+  restore,
+  onRestoreConsumed,
+}: Props) {
   const { items, subtotal, totalQty, discountAmount, taxAmount, total, inc, dec, remove, clear } = useCart();
   const navigate = useNavigate();
 const dispatch = useAppDispatch();
+  const gstRate = useAppSelector((s) => s.settings.gstRate);
   const list = Object.values(items);
 
   const [orderType, setOrderType] = useState<OrderType>("dinein");
@@ -35,6 +52,10 @@ const dispatch = useAppDispatch();
   const [table, setTable] = useState("");
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<{ name?: string; phone?: string; table?: string }>({});
+  const [placing, setPlacing] = useState(false);
+  const [orderSlow, setOrderSlow] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const slowTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (open) {
@@ -46,10 +67,42 @@ const dispatch = useAppDispatch();
     return () => document.body.classList.remove("cart-open");
   }, [open]);
 
+  useEffect(() => {
+    return () => {
+      if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open || !restore) return;
+
+    setOrderType(restore.form.orderType);
+    setName(restore.form.name);
+    setPhone(restore.form.phone);
+    setTable(restore.form.table);
+    setNotes(restore.form.notes);
+    setErrors({});
+
+    if (restore.lines.length > 0) {
+      const payload: ReduxCartLine[] = restore.lines.map((line) => ({
+        productId: line.id,
+        name: line.name,
+        price: line.price,
+        quantity: line.qty,
+        image: line.image,
+        category: line.category,
+        veg: line.veg,
+      }));
+      dispatch(hydrateCart(payload));
+    }
+
+    onRestoreConsumed?.();
+  }, [open, restore, dispatch, onRestoreConsumed]);
+
   const currencySubtotal = useMemo(() => `₹${Math.round(subtotal)}`, [subtotal]);
 
   const handlePlaceOrder = async () => {
-  if (!list.length) return;
+  if (!list.length || placing) return;
 
   // Validate required fields
   const newErrors: { name?: string; phone?: string; table?: string } = {};
@@ -67,10 +120,13 @@ const dispatch = useAppDispatch();
     return;
   }
   setErrors({});
+  setPlaceError(null);
+  setPlacing(true);
+  setOrderSlow(false);
+  if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+  slowTimerRef.current = setTimeout(() => setOrderSlow(true), 8000);
 
   try {
-    console.log("🔵 Starting order creation...");
-
     const orderPayload = {
       items: list.map(({ item, qty }: any) => ({
         productId: item.id,
@@ -80,48 +136,67 @@ const dispatch = useAppDispatch();
       })),
       customerName: name || "Guest",
       phone: phone || "",
-      tableNumber: table || "",
-      orderType: "online", // ← Always 'online' for digital menu
-      notes: notes || "", // ← Include notes
+      tableNumber: orderType === "dinein" ? (table || "").trim() : "",
+      orderType: "online",
+      notes: notes || "",
     };
 
-    console.log("📤 Sending payload:", orderPayload);
-
     const result = await dispatch(createDigitalOrder(orderPayload)).unwrap();
-    
-    console.log("✅ Order created:", result);
 
     const orderItems = list.map(({ item, qty }: any) => ({
       id: item.id,
       name: item.name,
       price: item.price,
       qty,
+      image: item.image ?? "",
+      category: item.category ?? "",
+      veg: item.veg ?? true,
     }));
 
-    clear();
+    if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
     onClose();
 
-    navigate("/order-status", {
+    navigate("/payment", {
       state: {
-        orderNumber: result.orderNumber || result._id,
+        mongoOrderId: String(result._id),
+        totalAmount: round2(Number(result.totalAmount ?? total)),
+        orderNumber: String(result.orderNumber || result._id),
         items: orderItems,
-        subtotal: Math.round(subtotal),
-        tax: Math.round(taxAmount),
-        discount: Math.round(discountAmount),
-        total: Math.round(total),
-        orderType: "online",
+        subtotal: round2(Number((result as any).subtotal ?? subtotal)),
+        tax: round2(Number((result as any).gstAmount ?? taxAmount)),
+        discount: round2(Number((result as any).discount ?? discountAmount)),
+        gstRate: round2(Number((result as any).gstRate ?? gstRate)),
+        orderType,
         name,
         phone,
-        table,
+        table: orderType === "dinein" ? (table || "").trim() : "",
         notes,
-        backendOrderId: result.orderNumber || result._id,
+        backendOrderId: String(result._id),
       },
     });
     
-  } catch (error: any) {
-    console.error("❌ Full error:", error);
-    const errorMessage = error.message || "Failed to place order. Please try again.";
-    alert(`Order failed: ${errorMessage}\n\nCheck console for details.`);
+  } catch (error: unknown) {
+    if (slowTimerRef.current) clearTimeout(slowTimerRef.current);
+    setPlacing(false);
+    setOrderSlow(false);
+    console.error("Place order error:", error);
+    const msg =
+      typeof error === "string"
+        ? error
+        : error && typeof error === "object" && "message" in error
+          ? String((error as { message: string }).message)
+          : "Failed to place order. Please try again.";
+    const isTimeout =
+      (typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: string }).code === "ECONNABORTED") ||
+      /timeout/i.test(msg);
+    setPlaceError(
+      isTimeout
+        ? "Request timed out. Check your connection and tap Retry."
+        : msg
+    );
   }
 };
 
@@ -323,13 +398,47 @@ const dispatch = useAppDispatch();
             </div>
           </div>
 
-          <button
-            className="checkoutBtnPro"
-            disabled={list.length === 0}
-            onClick={handlePlaceOrder}
-          >
-            Place Order — ₹{Math.round(total)}
-          </button>
+          {placeError ? (
+            <div style={{ marginBottom: 10 }}>
+              <p style={{ fontSize: 13, color: "#dc2626", margin: "0 0 8px", textAlign: "center" }}>
+                {placeError}
+              </p>
+              <button
+                type="button"
+                className="checkoutBtnPro"
+                onClick={() => void handlePlaceOrder()}
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <>
+              {orderSlow && placing ? (
+                <p style={{ fontSize: 12, color: "#92400e", margin: "0 0 8px", textAlign: "center" }}>
+                  Taking longer than usual… please wait
+                </p>
+              ) : null}
+              <button
+                className="checkoutBtnPro"
+                disabled={list.length === 0 || placing}
+                style={
+                  placing
+                    ? { display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8 }
+                    : undefined
+                }
+                onClick={() => void handlePlaceOrder()}
+              >
+                {placing ? (
+                  <>
+                    <Loader2 size={18} className="cartPlaceOrderSpin" />
+                    Placing order…
+                  </>
+                ) : (
+                  <>Place Order — ₹{Math.round(total)}</>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </aside>
     </>

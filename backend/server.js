@@ -5,8 +5,10 @@ const connectDB = require("./config/db");
 const {
   registerCustomerSalesBackup,
 } = require("./src/scheduler/CustomerSalesBackupScheduler");
+const http = require("http");
 const express = require('express');
 const cors = require('cors');
+const { Server } = require("socket.io");
 // const connectDB = require('./config/db');
 
 const app = express();
@@ -14,10 +16,17 @@ const app = express();
 /*MIDDLEWARE*/
 console.log(process.env.CLOUDINARY_CLOUD_NAME);
 
-
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+
+const PaymentController = require("./src/controllers/PaymentController");
+app.post(
+  "/api/payment/razorpay-webhook",
+  express.raw({ type: "application/json" }),
+  PaymentController.razorpayWebhook
+);
+
+app.use(express.json({ limit: "15mb" }));
+app.use(express.urlencoded({ extended: true, limit: "15mb" }));
 
 /* ROUTES IMPORT */
 const authRoutes = require("./src/routes/AuthRoutes");
@@ -37,6 +46,7 @@ app.use("/api/auth", authRoutes);
 const digitalMenuRoutes = require("./src/routes/DigitalMenuRoutes");
 const digitalOrderRoutes = require("./src/routes/DigitalOrderRoutes");
 const settingsRoutes = require("./src/routes/settingsRoutes");
+const paymentRoutes = require("./src/routes/PaymentRoutes");
 
 
 /* ROUTES USE */
@@ -58,6 +68,7 @@ app.use("/api/digital-menu", digitalOrderRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/reports", require("./src/routes/ReportsRoutes"));
 app.use("/api/settings", settingsRoutes);
+app.use("/api/payment", paymentRoutes);
 
 
 
@@ -92,7 +103,13 @@ const startServer = async () => {
     try {
         await connectDB(); 
 
-    app.listen(PORT, () => {
+    const server = http.createServer(app);
+    const io = new Server(server, {
+      cors: { origin: "*", methods: ["GET", "POST", "PATCH"] },
+    });
+    global.io = io;
+
+    server.listen(PORT, () => {
       console.log(`🚀 Server is running on port ${PORT}`);
 
       // START SCHEDULER AFTER SERVER & DB ARE READY

@@ -42,6 +42,10 @@ router.get("/orders/status/:orderRef", async(req, res) => {
                 gstAmount: order.gstAmount,
                 customerName: order.customerName,
                 phone: order.phone,
+                paymentMethod: order.paymentMethod,
+                paymentStatus: order.paymentStatus,
+                paymentDetails: order.paymentDetails || {},
+                paidAt: order.paidAt,
             }
         });
     } catch (error) {

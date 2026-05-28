@@ -62,6 +62,10 @@ const cartSlice = createSlice({
       state.items = [];
     },
 
+    /** Replace cart contents (e.g. restore after returning from payment). */
+    hydrateCart: (state, action: PayloadAction<CartItem[]>) => {
+      state.items = action.payload.map((i) => ({ ...i }));
+    },
   },
 });
 
@@ -71,6 +75,7 @@ export const {
   decreaseQuantity,
   removeFromCart,
   clearCart,
+  hydrateCart,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

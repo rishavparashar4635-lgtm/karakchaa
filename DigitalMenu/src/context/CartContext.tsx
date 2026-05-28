@@ -60,7 +60,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           name: reduxItem.name,
           price: reduxItem.price,
           category: reduxItem.category || "",
-          image: reduxItem.image || "",
+          image: reduxItem.image || product?.image || "",
           description: "",
           veg: reduxItem.veg ?? true,
           available: true,

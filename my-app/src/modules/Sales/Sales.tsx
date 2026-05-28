@@ -41,6 +41,10 @@ type SaleTransaction = {
   type: string;
   orderSource?: string;
   amount: number;
+  subtotal: number;
+  discount: number;
+  gstAmount: number;
+  gstRate: number;
   payment: PaymentStatus;
   dateTime: string;
 };
@@ -110,16 +114,61 @@ export default function Sales() {
   }, [dispatch, orderTypeFilter]);
 
   const mappedSales: SaleTransaction[] = React.useMemo(() => {
+    const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+    const normalizePaymentMethod = (method?: string) => {
+      const m = String(method || "").trim().toLowerCase();
+      if (!m) return "Cash";
+      if (m === "cash") return "Cash";
+      if (m === "upi" || m === "razorpay") return "UPI";
+      if (m === "phonepe") return "PhonePe";
+      if (m === "gpay") return "GPay";
+      if (m === "paytm") return "Paytm";
+      if (m === "card") return "Card";
+      if (m === "other") return "Other";
+      return method || "Cash";
+    };
+
     return sales.map((s: Sale, index) => ({
+      ...(function deriveAmounts() {
+        const saleItems = (s as any).items?.length
+          ? (s as any).items
+          : [{ name: s.product?.name || "-", price: s.sellingPrice || s.totalAmount, quantity: s.quantity || 1 }];
+        const itemsSubtotal = round2(
+          saleItems.reduce(
+            (sum: number, item: { price: number; quantity: number }) =>
+              sum + (Number(item.price) || 0) * (Number(item.quantity) || 0),
+            0
+          )
+        );
+
+        const totalAmount = round2(Number(s.totalAmount ?? 0));
+        const discount = round2(Math.max(0, Number(s.discount ?? 0)));
+        let gstAmount = round2(Math.max(0, Number(s.gstAmount ?? 0)));
+        let gstRate = round2(Math.max(0, Number(s.gstRate ?? 0)));
+        let subtotal = round2(Number(s.subtotal ?? 0));
+
+        if (subtotal <= 0) {
+          subtotal = round2(Math.max(itemsSubtotal, totalAmount + discount - gstAmount, totalAmount));
+        }
+
+        const taxableAmount = round2(Math.max(subtotal - discount, 0));
+        if (gstAmount <= 0 && gstRate > 0) {
+          gstAmount = round2((taxableAmount * gstRate) / 100);
+        } else if (gstRate <= 0 && gstAmount > 0 && taxableAmount > 0) {
+          gstRate = round2((gstAmount / taxableAmount) * 100);
+        }
+
+        return { subtotal, discount, gstAmount, gstRate };
+      })(),
       id: index,
       invoice: s.invoiceNumber,
-      customer: s.customer?.fullName || s.customerName || "Walk-in",
+      customer: s.customerName || s.customer?.fullName || "Walk-in",
       phone: s.customer?.phoneNumber || "",
       items: s.product?.name || "-",
       saleItems: (s as any).items?.length
         ? (s as any).items
         : [{ name: s.product?.name || "-", price: s.sellingPrice || s.totalAmount, quantity: s.quantity || 1 }],
-      type: s.paymentMethod,
+      type: normalizePaymentMethod(s.paymentMethod),
       orderSource: (s as any).orderSource ||
         (["online", "digital_menu"].includes((s as any).orderType?.toLowerCase()) ? "DIGITAL" : "POS"),
       amount: s.totalAmount,
@@ -545,11 +594,15 @@ export default function Sales() {
                 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
                     <span style={{ color: "var(--gray-11)" }}>Subtotal</span>
-                    <span>₹{viewSale.amount.toLocaleString()}</span>
+                    <span>₹{viewSale.subtotal.toLocaleString()}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
                     <span style={{ color: "var(--gray-11)" }}>Discount</span>
-                    <span>-₹0</span>
+                    <span>-₹{viewSale.discount.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                    <span style={{ color: "var(--gray-11)" }}>GST ({viewSale.gstRate}%)</span>
+                    <span>₹{viewSale.gstAmount.toLocaleString()}</span>
                   </div>
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: 16, fontWeight: 700, marginTop: 4 }}>
                     <span>Total</span>

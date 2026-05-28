@@ -123,7 +123,7 @@ export default function Pos() {
       }, 3500);
     }
 
-    knownOnlineOrderIdsRef.current = latestIds;
+    latestIds.forEach((id) => knownOnlineOrderIdsRef.current.add(id));
   }, [onlineOrders, activeTab]);
 
   useEffect(() => {

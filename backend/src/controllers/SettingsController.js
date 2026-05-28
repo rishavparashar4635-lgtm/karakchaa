@@ -14,9 +14,25 @@ exports.getSettings = async (req, res) => {
   }
 };
 
+/** Public: DigitalMenu UPI step — no auth */
+exports.getUpiQrPublic = async (req, res) => {
+  try {
+    const doc = await Settings.findOne().lean();
+    const settings = doc || {};
+    return res.status(200).json({
+      success: true,
+      upiId: settings.upiId || "",
+      upiQrImageUrl: settings.upiQrImageUrl || "",
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ success: false, message: "Server Error" });
+  }
+};
+
 exports.updateSettings = async (req, res) => {
   try {
-    const { gstRate, discountType, discountValue, storeName } = req.body;
+    const { gstRate, discountType, discountValue, storeName, upiId, upiQrImageUrl } = req.body;
 
     let settings = await Settings.findOne();
     if (!settings) {
@@ -27,6 +43,8 @@ exports.updateSettings = async (req, res) => {
     if (discountType !== undefined) settings.discountType = discountType;
     if (discountValue !== undefined) settings.discountValue = discountValue;
     if (storeName !== undefined) settings.storeName = storeName;
+    if (upiId !== undefined) settings.upiId = upiId;
+    if (upiQrImageUrl !== undefined) settings.upiQrImageUrl = upiQrImageUrl;
 
     await settings.save();
 

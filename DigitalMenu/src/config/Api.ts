@@ -9,3 +9,5 @@ const BASE =
 
 export const API_DIGITAL_MENU = `${BASE}/api/digital-menu`;
 export const API_SETTINGS = `${BASE}/api/settings`;
+export const API_PAYMENT = `${BASE}/api/payment`;
+export const API_ORDERS = `${BASE}/api/orders`;

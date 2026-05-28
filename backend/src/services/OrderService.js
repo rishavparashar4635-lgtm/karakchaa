@@ -41,10 +41,12 @@ async function createOrder(data) {
     notes,
   } = data;
 
-  const orderNumber = await generateOrderNumber();
+  const [orderNumber, settingsDoc] = await Promise.all([
+    generateOrderNumber(),
+    Settings.findOne(),
+  ]);
 
-  // Fetch global Settings
-  let settings = await Settings.findOne();
+  let settings = settingsDoc;
   if (!settings) settings = { gstRate: 0, discountType: "percentage", discountValue: 0 };
 
   const gstRate = settings.gstRate || 0;
@@ -77,6 +79,12 @@ async function createOrder(data) {
 
   const initialStatus = orderSource === "POS" ? "Completed" : "Pending";
 
+  const isDigital = orderSource === "DIGITAL";
+  const initialPaymentMethod = isDigital
+    ? paymentMethod || "cash"
+    : paymentMethod || "Cash";
+  const initialPaymentStatus = isDigital ? "pending" : "paid";
+
   const order = await Order.create({
     orderNumber,
     items: formattedItems,
@@ -86,7 +94,8 @@ async function createOrder(data) {
     orderType: finalOrderType,
     orderSource, 
     status: initialStatus, 
-    paymentMethod: paymentMethod || "Cash",
+    paymentMethod: initialPaymentMethod,
+    paymentStatus: initialPaymentStatus,
     discount: pricing.discount,
     subtotal: pricing.subtotal,
     gstRate: pricing.gstRate,
@@ -104,6 +113,24 @@ async function createOrder(data) {
   return order;
 }
 
+async function deletePendingOrder(id) {
+  const deleted = await Order.findOneAndDelete({
+    _id: id,
+    orderSource: "DIGITAL",
+    paymentStatus: "pending",
+    status: "Pending",
+  });
+  if (deleted) {
+    return { success: true };
+  }
+  const exists = await Order.findById(id).lean();
+  const err = new Error(
+    exists ? "Order cannot be cancelled" : "Order not found"
+  );
+  err.statusCode = exists ? 400 : 404;
+  throw err;
+}
+
 async function getOrders(options = {}) {
   const {
     page = 1,
@@ -113,9 +140,21 @@ async function getOrders(options = {}) {
     orderType,
     sortBy = "createdAt",
     sortOrder = "desc",
+    paymentBucket,
   } = options;
 
   const query = {};
+  if (paymentBucket && paymentBucket !== "all") {
+    if (paymentBucket === "cash_pending") {
+      query.paymentMethod = "cash";
+      query.paymentStatus = "pending";
+    } else if (paymentBucket === "online_pending" || paymentBucket === "upi_pending") {
+      query.paymentMethod = "razorpay";
+      query.paymentStatus = "pending";
+    } else if (paymentBucket === "paid") {
+      query.paymentStatus = "paid";
+    }
+  }
   if (status) {
     // Check if status is a comma-separated list
     if (status.includes(",")) {
@@ -200,6 +239,7 @@ async function updateOrderStatus(id, status, paymentMethod) {
 
 module.exports = {
   createOrder,
+  deletePendingOrder,
   getOrders,
   updateOrderStatus,
 };

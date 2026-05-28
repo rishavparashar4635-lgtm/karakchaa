@@ -38,6 +38,9 @@ export const API_EXPENSES = `${BASE}/api/expenses`;
 // Orders
 export const API_ORDERS = `${BASE}/api/orders`;
 
+// Payments (digital menu / Razorpay / UPI)
+export const API_PAYMENT = `${BASE}/api/payment`;
+
 // Products
 export const API_PRODUCTS = `${BASE}/api/products`;
 

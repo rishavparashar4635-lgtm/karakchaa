@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { fetchDigitalMenuProducts } from "../features/DigitalMenuSlice";
 
@@ -6,6 +7,7 @@ import CategoryTabs from "../components/CategoryTabs";
 import MenuCard from "../components/MenuCard";
 import CartDrawer from "../components/CartDrawer";
 import { useCart } from "../context/CartContext";
+import type { MenuNavState, RestoreCartFormState, RestoreCartLineState } from "../types/cartRestore";
 
 import { Search, ShoppingBag, ChevronRight } from "lucide-react";
 
@@ -14,8 +16,9 @@ import { getCategoryIcon } from "../utils/categoryIcons";
 
 
 export default function PublicMenu() {
+  const location = useLocation();
+  const navigate = useNavigate();
 
- 
   const dispatch = useAppDispatch();
 
   const backendProducts = useAppSelector(
@@ -25,6 +28,26 @@ export default function PublicMenu() {
   useEffect(() => {
     dispatch(fetchDigitalMenuProducts());
   }, [dispatch]);
+
+  useEffect(() => {
+    const st = location.state as MenuNavState | null;
+    if (st?.openCart) {
+      if (st.restoreCartForm || (st.restoreCartLines && st.restoreCartLines.length > 0)) {
+        setCartRestore({
+          form: st.restoreCartForm ?? {
+            name: "",
+            phone: "",
+            table: "",
+            notes: "",
+            orderType: "dinein",
+          },
+          lines: st.restoreCartLines ?? [],
+        });
+      }
+      setCartOpen(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate]);
 
 
  
@@ -82,7 +105,11 @@ const searchItems = useMemo(() => {
   const [activeCat, setActiveCat] = useState("All");
   const [vegOnly, setVegOnly] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
-const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [cartRestore, setCartRestore] = useState<{
+    form: RestoreCartFormState;
+    lines: RestoreCartLineState[];
+  } | null>(null);
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
 const [pinSearchBar, setPinSearchBar] = useState(false);
 const [stickySpacerHeight, setStickySpacerHeight] = useState(0);
 const brandHeaderRef = useRef<HTMLDivElement | null>(null);
@@ -437,6 +464,8 @@ useEffect(() => {
     <CartDrawer
       open={cartOpen}
       onClose={() => setCartOpen(false)}
+      restore={cartRestore}
+      onRestoreConsumed={() => setCartRestore(null)}
     />
 
 

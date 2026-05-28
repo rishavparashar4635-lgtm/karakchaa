@@ -17,6 +17,7 @@ interface PaymentMethodModalProps {
   onClose: () => void;
   onConfirm: (paymentMethod: PaymentMethod) => void;
   loading?: boolean;
+  confirmText?: string;
 }
 
 export const PaymentMethodModal = ({
@@ -24,6 +25,7 @@ export const PaymentMethodModal = ({
   onClose,
   onConfirm,
   loading = false,
+  confirmText = "Confirm & Complete",
 }: PaymentMethodModalProps) => {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("Cash");
 
@@ -170,7 +172,7 @@ export const PaymentMethodModal = ({
             onMouseLeave={(e) => { if (!loading) e.currentTarget.style.transform = "scale(1)" }}
           >
             <Check size={18} strokeWidth={2.5} />
-            {loading ? "Processing..." : "Confirm & Complete"}
+            {loading ? "Processing..." : confirmText}
           </Button>
         </Flex>
       </Dialog.Content>

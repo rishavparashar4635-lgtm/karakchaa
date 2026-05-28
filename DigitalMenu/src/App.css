@@ -1128,6 +1128,16 @@ html {
     display: none !important;
 }
 
+@keyframes cartPlaceOrderSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.cartPlaceOrderSpin {
+    animation: cartPlaceOrderSpin 0.8s linear infinite;
+}
+
 .textInput,
 .textArea,
 input,

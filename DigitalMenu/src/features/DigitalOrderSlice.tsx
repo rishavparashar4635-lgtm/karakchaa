@@ -20,6 +20,11 @@ export interface DigitalOrder {
   orderType: string;
   status: string;
   createdAt: string;
+  paymentMethod?: string;
+  paymentStatus?: string;
+  paymentDetails?: Record<string, unknown>;
+  totalAmount?: number;
+  paidAt?: string;
 }
 
 interface OrderState {
@@ -50,11 +55,24 @@ export const createDigitalOrder = createAsyncThunk<
       orderType: "online", // ← Force this to 'online'
     };
     
-    const response = await axios.post(`${BASE_URL}/orders`, payload);
+    const response = await axios.post(`${BASE_URL}/orders`, payload, {
+      timeout: 15000,
+    });
     return response.data.data; // Note: Changed from response.data.order
-  } catch (error: any) {
+  } catch (error: unknown) {
+    if (
+      error &&
+      typeof error === "object" &&
+      "code" in error &&
+      (error as { code?: string }).code === "ECONNABORTED"
+    ) {
+      return thunkAPI.rejectWithValue(
+        "Request timed out. Check your connection and try again."
+      );
+    }
+    const ax = error as { response?: { data?: { message?: string } }; message?: string };
     return thunkAPI.rejectWithValue(
-      error.response?.data?.message || "Error creating order"
+      ax.response?.data?.message || ax.message || "Error creating order"
     );
   }
 });
